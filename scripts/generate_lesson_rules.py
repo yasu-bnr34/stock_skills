@@ -3,9 +3,17 @@ Generate lesson_rules.json from stock_skills/data/notes/*.json.
 Filters out generic AI commentary and keeps concrete actionable rules.
 Run: python3 scripts/generate_lesson_rules.py
 """
+import argparse
 import json
 import re
+import sys
 from pathlib import Path
+
+# Windows タスクスケジューラ等の cp932 stdout では em-dash「—」や日本語ルールを
+# print すると UnicodeEncodeError でクラッシュする（lesson_rules.json 生成後の
+# 完了print で発生）。stdout を UTF-8 に強制してクラッシュを防ぐ。
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 NOTES_DIR = Path(__file__).parent.parent / "data" / "notes"
 OUTPUT = Path(__file__).parent.parent / "data" / "lesson_rules.json"
@@ -59,7 +67,7 @@ def truncate(text: str, max_len: int = 60) -> str:
     return text[:max_len] + "..." if len(text) > max_len else text
 
 
-def main():
+def main(*, include_report_bridge: bool = False):
     if not NOTES_DIR.exists():
         print(f"Notes directory not found: {NOTES_DIR}")
         return
@@ -75,6 +83,9 @@ def main():
             continue
 
         for item in items:
+            source = str(item.get("source") or "")
+            if not include_report_bridge and source.startswith("report-bridge-"):
+                continue
             trigger = item.get("trigger", "")
             if not trigger or not is_useful(trigger):
                 continue
@@ -113,4 +124,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--include-report-bridge",
+        action="store_true",
+        help="Include legacy report-bridge notes in generated lesson rules.",
+    )
+    main(include_report_bridge=parser.parse_args().include_report_bridge)
