@@ -1,0 +1,67 @@
+# HANDOFF
+<!-- agent-handoff:v1 -->
+
+- 更新日時: 2026-08-18 05:17 +09:00
+- 更新者: Codex
+- 状態: active
+- ブランチ/作業ツリー: main / dirty（既存変更＋Stage A変更）
+
+## 目的
+
+Agentic keyword search計画のStage Aを実装する。現行のlegacyコンテキスト取得結果・例外契約を維持し、検索モード確認と計測情報だけを追加する。
+
+## 完了
+
+- 実装開始前の基準コミットを記録: `185e07adb33c5136c887e334a5f123061101f501`
+- `.env.example` と `.claude/rules/development.md` は既存変更として今回の作業範囲から除外。
+- Stage Aのlegacyラッパー、検索モード解決、QueryPlan、SearchTraceを実装。
+- 新規 `tests/data/test_search_router.py` を追加し、既存auto_contextテストとの互換性を確認。
+- 2026-08-18記録: Stage A実装・対象テスト・compileall・API docs stale checkの結果を確定。
+
+## 現在作業中
+
+- Stage A実装は完了。Stage Bのread-only計測は未着手。
+- 担当範囲: `src/data/context/auto_context.py`、新規検索契約/ルーター、関連テスト、HANDOFF。
+
+## 未完了・ブロッカー
+
+- Stage B（読み取り専用Neo4j計測）とStage C（keyword I/O）は未着手。
+- `.env.example` と `.claude/rules/development.md` の既存変更は所有者未確定のため編集しない。
+- 全体回帰は既存dirty変更由来の3失敗を確認済み。Stage A対象とドキュメントcheckは通過。
+
+## 次の一手
+
+1. 既存dirty変更の3失敗を所有者側で整理し、必要なら全体回帰を再実行する。
+2. Stage Aゲート確認後、別作業単位としてStage Bのread-only計測へ進む。
+
+## 検証結果
+
+- `python -m pytest tests/data/test_search_router.py tests/data/test_auto_context.py -q` → 153 passed, 1 warning。
+- `python -m pytest tests/data/test_search_router.py tests/data/test_auto_context.py -q`（router補強後）→ 154 passed, 1 warning。
+- `python scripts/generate_docs.py check --quiet` → passed。
+- `python -m compileall -q src/data/context` → passed。
+- `python -m pytest tests/ -q` → 3334 passed, 3 skipped, 3 failed。失敗は `test_graph_store_portfolio.py::test_empty_holdings` と `test_screening_context.py` 2件で、今回のStage A変更対象外の既存dirty変更に関連。
+- 作業開始時のGit基準: `git rev-parse HEAD` は上記コミット。
+
+## 変更ファイル
+
+- 今回追加: `HANDOFF.md`, `src/data/context/search_contracts.py`, `src/data/context/search_router.py`, `tests/data/test_search_router.py`
+- 今回変更: `src/data/context/auto_context.py`, `docs/api-reference.md`
+- 既存dirty変更は変更しない。
+
+## 重要な判断・注意点
+
+- Stage Aではkeyword Cypher、Neo4j schema変更、TEI変更、環境ファイル変更を行わない。
+- legacyのreturn/raise/empty/swallow挙動を正本とし、新しい包括的な例外握り潰しは追加しない。
+- `get_context(user_input)` の公開シグネチャは変更しない。
+
+## 参照
+
+- `C:/Users/CAD server/Documents/cursor/.omx/plans/agentic-keyword-search-stock-skills.md`
+- `C:/Users/CAD server/Documents/cursor/.omx/plans/prd-agentic-keyword-search-stock-skills.md`
+- `C:/Users/CAD server/Documents/cursor/.omx/plans/test-spec-agentic-keyword-search-stock-skills.md`
+- `C:/Users/CAD server/Documents/cursor/.omx/plans/agentic-keyword-search-stage-b-protocol.json`
+
+## 作業開始時点の既存dirtyパス
+
+`.claude/rules/development.md`, `.claude/skills/graph-query/scripts/run_query.py`, `.claude/skills/investment-note/scripts/manage_note.py`, `.claude/skills/market-research/scripts/run_research.py`, `.claude/skills/screen-stocks/scripts/run_screen.py`, `.claude/skills/stock-portfolio/scripts/run_portfolio.py`, `.claude/skills/stock-report/scripts/generate_report.py`, `.claude/skills/stress-test/scripts/run_stress_test.py`, `.claude/skills/watchlist/scripts/manage_watchlist.py`, `.env.example`, `.mcp.json`（削除）, `CLAUDE.md`, `docs/api-reference.md`, `docs/skill-catalog.md`, `scripts/backfill_communities.py`, `scripts/backfill_embeddings.py`, `scripts/backfill_lesson_communities.py`, `scripts/check_graph_sync.py`, `scripts/cleanup_expired_nodes.py`, `scripts/extract_constraints.py`, `scripts/fetch_grok_trending.py`, `scripts/fetch_yahoo_realtime.py`, `scripts/generate_docs.py`, `scripts/generate_lesson_rules.py`, `scripts/get_context.py`, `scripts/init_graph.py`, `scripts/market_dashboard.py`, `scripts/suggest.py`, `src/core/ticker_utils.py`, `src/data/graph_store/__init__.py`, `src/data/graph_store/_common.py`, `src/data/graph_store/portfolio.py`, `src/data/yahoo_client/history.py`, `.claude/rules/watchlist.md`, `scripts/fetch_grok_trending.py.bak_20260708`, `scripts/fetch_yahoo_realtime.py.bak_20260708`, `scripts/generate_lesson_rules.py.bak_20260714_cp932`, `src/data/jquants_client/`。

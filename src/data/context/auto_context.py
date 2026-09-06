@@ -9,7 +9,9 @@ KIK-577: Split into sub-modules (freshness, skill_recommender, vector_search,
 Returns None when no context available or Neo4j unavailable (graceful degradation).
 """
 
+import os
 import re
+import time
 from typing import Optional
 
 from src.core.ticker_utils import extract_symbol
@@ -53,6 +55,11 @@ from src.data.context.context_formatter import (  # noqa: F401
     _format_context,
     _format_market_context,
 )
+from src.data.context.search_contracts import QueryPlan, SearchTrace
+from src.data.context.search_router import build_query_plan, resolve_search_mode
+
+
+_last_search_trace: Optional[SearchTrace] = None
 
 
 def _check_bookmarked(symbol: str) -> bool:
@@ -331,7 +338,14 @@ def _find_lesson_conflict_pairs(lessons: list[dict]) -> dict[str, str]:
 # Public API
 # ---------------------------------------------------------------------------
 
-def get_context(user_input: str) -> Optional[dict]:
+def get_last_search_trace() -> Optional[dict]:
+    """Return the latest routing trace without exposing query content."""
+    if _last_search_trace is None:
+        return None
+    return _last_search_trace.as_dict()
+
+
+def _get_context_legacy(user_input: str) -> Optional[dict]:
     """Auto-detect symbol in user input and retrieve graph context.
 
     KIK-420: Hybrid search — always attempts vector search when TEI + Neo4j
@@ -426,3 +440,47 @@ def get_context(user_input: str) -> Optional[dict]:
 
     # KIK-534: Append investment lesson section
     return _append_lessons(merged, symbol=symbol, user_input=user_input)
+
+
+def get_context(user_input: str) -> Optional[dict]:
+    """Resolve Stage A routing, then execute the unchanged legacy path.
+
+    The public signature and legacy return/raise/empty/swallow behavior remain
+    unchanged.  Stage A records diagnostics only; keyword and agentic I/O are
+    intentionally zero until a later rollout stage.
+    """
+    global _last_search_trace
+
+    try:
+        requested_mode, resolved_mode, reason = resolve_search_mode(
+            os.environ.get("CONTEXT_SEARCH_MODE")
+        )
+        query_plan = build_query_plan(user_input)
+    except Exception:
+        # Routing is diagnostic in Stage A.  If it fails, preserve the exact
+        # legacy call and let that path determine the public outcome.
+        requested_mode, resolved_mode, reason = "legacy", "legacy", "router_error"
+        query_plan = QueryPlan(route="legacy", intent="legacy_fallback")
+    trace = SearchTrace(
+        requested_mode=requested_mode,
+        resolved_mode=resolved_mode,
+        reason=reason,
+        query_plan=query_plan,
+    )
+    started = time.perf_counter()
+    trace.counters["legacy_calls"] = 1
+    try:
+        result = _get_context_legacy(user_input)
+    except Exception as exc:
+        trace.outcome = "raise"
+        trace.exception_type = type(exc).__name__
+        raise
+    else:
+        if result is None:
+            trace.outcome = "empty"
+        else:
+            trace.outcome = "return"
+        return result
+    finally:
+        trace.total_ms = (time.perf_counter() - started) * 1000
+        _last_search_trace = trace
