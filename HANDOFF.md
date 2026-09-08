@@ -1,10 +1,10 @@
 # HANDOFF
 <!-- agent-handoff:v1 -->
 
-- 更新日時: 2026-08-18 05:17 +09:00
-- 更新者: Codex
+- 更新日時: 2026-09-08 +09:00
+- 更新者: Claude
 - 状態: active
-- ブランチ/作業ツリー: main / dirty（既存変更＋Stage A変更）
+- ブランチ/作業ツリー: main / dirty（既存変更は未コミットのまま。Stage A の2コミットは push 済み）
 
 ## 目的
 
@@ -17,10 +17,11 @@ Agentic keyword search計画のStage Aを実装する。現行のlegacyコンテ
 - Stage Aのlegacyラッパー、検索モード解決、QueryPlan、SearchTraceを実装。
 - 新規 `tests/data/test_search_router.py` を追加し、既存auto_contextテストとの互換性を確認。
 - 2026-08-18記録: Stage A実装・対象テスト・compileall・API docs stale checkの結果を確定。
+- 2026-09-08 push: `fork/main` へ2コミット push（`2a0c6a7` fix(lesson-rules) cp932クラッシュ回避、`d1690c8` feat(context) Stage A）。`fork` は `git@github.com:yasu-bnr34/stock_skills.git`。上流 `origin`（okikusan-public）には push していない。push 後の追加行 secret スキャン = ヒット0。
 
 ## 現在作業中
 
-- Stage A実装は完了。Stage Bのread-only計測は未着手。
+- Stage A実装は完了・push 済み。Stage Bのread-only計測は未着手。
 - 担当範囲: `src/data/context/auto_context.py`、新規検索契約/ルーター、関連テスト、HANDOFF。
 
 ## 未完了・ブロッカー
