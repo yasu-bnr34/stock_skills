@@ -771,7 +771,8 @@ Value trap detection (extracted from health_check.py, KIK-392).
 
 Auto graph context injection for user prompts (KIK-411/420/427).
 
-- `get_context(user_input: str) -> Optional[dict]` — Auto-detect symbol in user input and retrieve graph context.
+- `get_last_search_trace() -> Optional[dict]` — Return the latest routing trace without exposing query content.
+- `get_context(user_input: str) -> Optional[dict]` — Resolve Stage A routing, then execute the unchanged legacy path.
 
 ### src.data.context.constraint_extractor
 
@@ -815,6 +816,48 @@ Screen result annotator -- enrich screening results with sell/note context (KIK-
 GraphRAG context aggregator for screening output (KIK-452).
 
 - `get_screening_graph_context(symbols: list[str], sectors: list[str], days: int=7) -> dict` — Aggregate knowledge graph context for a set of screened symbols.
+
+### src.data.context.search_contracts
+
+Contracts used by the staged context-search rollout.
+
+
+#### class QueryPlan
+Pre-search intent classification with no retrieval state.
+
+| Field | Type |
+|:---|:---|
+| `route` | `str` |
+| `intent` | `str` |
+| `candidate_labels` | `tuple[str, ...]` |
+| `symbol` | `Optional[str]` |
+| `date_signals` | `tuple[str, ...]` |
+| `record_type_signals` | `tuple[str, ...]` |
+
+- `as_dict() -> dict[str, Any]` — Return a trace-safe representation without hits or scores.
+
+#### class SearchTrace
+Per-invocation routing and legacy measurement data.
+
+| Field | Type |
+|:---|:---|
+| `requested_mode` | `str` |
+| `resolved_mode` | `str` |
+| `reason` | `str` |
+| `query_plan` | `QueryPlan` |
+| `total_ms` | `float` |
+| `counters` | `dict[str, int]` |
+| `outcome` | `str` |
+| `exception_type` | `Optional[str]` |
+
+- `as_dict() -> dict[str, Any]` — Return a copy suitable for diagnostics and tests.
+
+### src.data.context.search_router
+
+Stage A search-mode resolution and side-effect-free intent planning.
+
+- `resolve_search_mode(raw_mode: Optional[str]) -> tuple[str, str, str]` — Resolve the configured mode for Stage A.
+- `build_query_plan(user_input: str) -> QueryPlan` — Classify intent without graph, embedding, or other external I/O.
 
 ### src.data.context.skill_recommender
 
@@ -954,6 +997,8 @@ Shared utilities for graph_store submodules (KIK-507).
 - `init_schema() -> bool` — Create constraints and indexes. Returns True on success.
 - `create_ai_relationship(from_id: str, to_id: str, rel_type: str, confidence: float, reason: str) -> bool` — MERGE an AI-determined semantic relationship between two nodes (KIK-434).
 - `clear_all() -> bool` — Delete all nodes and relationships. Used for --rebuild.
+- `count_all_nodes() -> int` — Return the total node count, or -1 if Neo4j is unavailable/errors.
+- `dump_all_nodes(dest_path) -> int` — Export all nodes and relationships to a JSON backup before a destructive
 
 ### src.data.graph_store.linker (KIK-434: AI知識グラフリンク)
 
@@ -1109,6 +1154,20 @@ Save screening results to history (KIK-578 split from save.py).
 Save trade records to history (KIK-578 split from save.py).
 
 - `save_trade(symbol: str, trade_type: str, shares: int, price: float, currency: str, date_str: str, memo: str='', base_dir: str='data/history', sell_price: Optional[float]=None, realized_pnl: Optional[float]=None, pnl_rate: Optional[float]=None, hold_days: Optional[int]=None, cost_price: Optional[float]=None, stock_info: Optional[dict]=None) -> str` — Save a trade record to JSON.
+
+### src.data.jquants_client.auth
+
+J-Quants API V2 authentication.
+
+- `is_configured() -> bool` — Return True if JQUANTS_API_KEY is set.
+- `get_api_key() -> str | None` — Return the J-Quants API key.
+- `get_id_token() -> str | None`
+
+### src.data.jquants_client.history
+
+J-Quants V2 daily OHLCV price history fetcher.
+
+- `get_price_history(symbol: str, period: str='1y') -> Optional[pd.DataFrame]` — Fetch OHLCV price history from J-Quants V2 API.
 
 ### src.data.lesson_community
 
