@@ -14,10 +14,20 @@ pytestmark = pytest.mark.no_auto_mock
 # ===================================================================
 
 @pytest.fixture(autouse=True)
-def reset_driver():
+def reset_driver(monkeypatch):
     """Reset global _driver before each test."""
     import src.data.graph_store as gs
     gs._driver = None
+    # Community lookup (KIK-549) is not patched per-test; stub it so a
+    # running local Neo4j cannot leak real data into has_data.
+    # The deprecated shim re-exports by value, so stub both bindings.
+    import warnings
+    import src.data.graph_query.community_query as _cq
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        import src.data.graph_query.community as _cshim
+    for _mod in (_cq, _cshim):
+        monkeypatch.setattr(_mod, "get_stock_community", lambda symbol: None)
     yield
     gs._driver = None
 

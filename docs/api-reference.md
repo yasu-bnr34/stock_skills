@@ -1206,8 +1206,8 @@ Note manager -- dual-write to JSON files and Neo4j (KIK-397, KIK-429).
 
 - `save_note(symbol: Optional[str]=None, note_type: str='observation', content: str='', source: str='', category: Optional[str]=None, base_dir: str=_NOTES_DIR, trigger: Optional[str]=None, expected_action: Optional[str]=None, stop_loss: Optional[str]=None, take_profit: Optional[str]=None) -> dict` — Save a note to JSON file and Neo4j.
 - `load_notes(symbol: Optional[str]=None, note_type: Optional[str]=None, category: Optional[str]=None, base_dir: str=_NOTES_DIR) -> list[dict]` — Load notes from JSON files.
-- `aggregate_lessons_by_theme(theme: Optional[str]=None, base_dir: str=_NOTES_DIR) -> dict` — Aggregate lesson notes by theme, deduplicating expected_action.
-- `export_lesson_rules(theme: Optional[str]=None, base_dir: str=_NOTES_DIR) -> dict` — Export aggregated lesson rules as structured JSON for external systems.
+- `aggregate_lessons_by_theme(theme: Optional[str]=None, base_dir: str=_NOTES_DIR, *, include_report_bridge: bool=True) -> dict` — Aggregate lesson notes by theme, deduplicating expected_action.
+- `export_lesson_rules(theme: Optional[str]=None, base_dir: str=_NOTES_DIR, *, include_report_bridge: bool=False) -> dict` — Export aggregated lesson rules as structured JSON for external systems.
 - `check_lesson_conflicts(new_lesson: dict, base_dir: str=_NOTES_DIR, similarity_threshold: float=0.5) -> list[dict]` — Check if a new lesson conflicts with existing lessons (KIK-564/570).
 - `get_exit_rules(symbol: Optional[str]=None, base_dir: str=_NOTES_DIR) -> list[dict]` — Load exit-rule notes, optionally filtered by symbol (KIK-566).
 - `check_exit_rule(symbol: str, pnl_pct: float, base_dir: str=_NOTES_DIR) -> Optional[dict]` — Check if a position has hit any exit-rule threshold (KIK-566).
