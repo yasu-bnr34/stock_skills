@@ -12,6 +12,14 @@ import sys
 from datetime import date
 from pathlib import Path
 
+# Windows のコンソール標準出力は既定で cp932 のため、ログ内の em dash(—) や
+# ≥ / ⚠️ などをエンコードできず print がクラッシュする。stdout/stderr を UTF-8 化して回避する。
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.data.yahoo_client.macro import get_macro_indicators
