@@ -5,6 +5,14 @@ import argparse
 import sys
 import os
 
+# Windows のコンソール標準出力は既定で cp932 のため、ログ内の em dash(—) や
+# ≥ / ⚠️ などをエンコードできず print がクラッシュする。stdout/stderr を UTF-8 化して回避する。
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
 
 from scripts.common import print_suggestions
@@ -112,7 +120,7 @@ def cmd_propose(args):
     """Aggregate lessons by theme and output actionable proposals."""
     if getattr(args, "format", None) == "json":
         import json as _json
-        rules = export_lesson_rules(theme=args.theme or None)
+        rules = export_lesson_rules(theme=args.theme or None, include_report_bridge=getattr(args, "include_report_bridge", False))
         output = _json.dumps(rules, ensure_ascii=False, indent=2)
         if getattr(args, "output", None):
             import os
@@ -209,6 +217,10 @@ def main():
     p_propose.add_argument(
         "--output", default=None,
         help="JSON出力先ファイルパス (--format json 時のみ有効)",
+    )
+    p_propose.add_argument(
+        "--include-report-bridge", action="store_true",
+        help="Include lessons sourced from report-bridge (default: excluded)",
     )
     p_propose.set_defaults(func=cmd_propose)
 

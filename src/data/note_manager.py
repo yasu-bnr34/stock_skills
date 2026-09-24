@@ -293,7 +293,8 @@ _LESSON_THEMES = {
 }
 
 
-def aggregate_lessons_by_theme(theme: Optional[str] = None, base_dir: str = _NOTES_DIR) -> dict:
+def aggregate_lessons_by_theme(theme: Optional[str] = None, base_dir: str = _NOTES_DIR,
+                                *, include_report_bridge: bool = True) -> dict:
     """Aggregate lesson notes by theme, deduplicating expected_action.
 
     Returns a dict keyed by theme name, each with:
@@ -301,8 +302,13 @@ def aggregate_lessons_by_theme(theme: Optional[str] = None, base_dir: str = _NOT
 
     Deduplication is cross-file: exact match first, then fuzzy similarity >= 0.7
     to catch near-duplicates stored in different date files.
+
+    include_report_bridge: when False, notes whose source starts with
+    "report-bridge-" are excluded (manual CLI safety mode).
     """
     lessons = load_notes(note_type="lesson", base_dir=base_dir)
+    if not include_report_bridge:
+        lessons = [n for n in lessons if not str(n.get("source") or "").startswith("report-bridge-")]
     themes = {theme: _LESSON_THEMES[theme]} if (theme and theme in _LESSON_THEMES) else _LESSON_THEMES
 
     result = {}
@@ -332,7 +338,8 @@ def _is_near_duplicate_action(action: str, seen_actions: list, threshold: float 
     return False
 
 
-def export_lesson_rules(theme: Optional[str] = None, base_dir: str = _NOTES_DIR) -> dict:
+def export_lesson_rules(theme: Optional[str] = None, base_dir: str = _NOTES_DIR,
+                         *, include_report_bridge: bool = False) -> dict:
     """Export aggregated lesson rules as structured JSON for external systems.
 
     Returns:
@@ -344,7 +351,8 @@ def export_lesson_rules(theme: Optional[str] = None, base_dir: str = _NOTES_DIR)
         }
     """
     from datetime import datetime as _dt
-    aggregated = aggregate_lessons_by_theme(theme=theme, base_dir=base_dir)
+    aggregated = aggregate_lessons_by_theme(theme=theme, base_dir=base_dir,
+                                             include_report_bridge=include_report_bridge)
 
     prompt_lines = ["## 過去のlessonから学んだ改善ルール\n"]
     code_hints = []
