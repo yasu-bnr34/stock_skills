@@ -342,3 +342,58 @@ def clear_all() -> bool:
         return True
     except Exception:
         return False
+
+
+def count_all_nodes() -> int:
+    """Return the total node count, or -1 if Neo4j is unavailable/errors."""
+    driver = _get_driver()
+    if driver is None:
+        return -1
+    try:
+        with driver.session() as session:
+            rec = session.run("MATCH (n) RETURN count(n) AS c").single()
+            return int(rec["c"]) if rec is not None else 0
+    except Exception:
+        return -1
+
+
+def dump_all_nodes(dest_path) -> int:
+    """Export all nodes and relationships to a JSON backup before a destructive
+    rebuild. Embedding vectors are omitted to keep the file compact. Returns the
+    node count written, or -1 on failure (so callers can abort the wipe)."""
+    driver = _get_driver()
+    if driver is None:
+        return -1
+    try:
+        import json
+        from pathlib import Path
+
+        nodes = []
+        rels = []
+        with driver.session() as session:
+            for rec in session.run(
+                "MATCH (n) RETURN id(n) AS nid, labels(n) AS labels, properties(n) AS props"
+            ):
+                props = dict(rec["props"] or {})
+                props.pop("embedding", None)
+                nodes.append(
+                    {"id": rec["nid"], "labels": list(rec["labels"]), "props": props}
+                )
+            for rec in session.run(
+                "MATCH (a)-[r]->(b) "
+                "RETURN id(a) AS s, id(b) AS e, type(r) AS t, properties(r) AS props"
+            ):
+                rprops = dict(rec["props"] or {})
+                rprops.pop("embedding", None)
+                rels.append(
+                    {"start": rec["s"], "end": rec["e"], "type": rec["t"], "props": rprops}
+                )
+        dest = Path(dest_path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(
+            json.dumps({"nodes": nodes, "relationships": rels}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        return len(nodes)
+    except Exception:
+        return -1

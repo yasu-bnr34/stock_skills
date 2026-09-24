@@ -4,6 +4,8 @@ Handles merge_trade, merge_health, sync_portfolio, is_held, get_held_symbols,
 merge_stress_test, merge_forecast, sync_stock_full (KIK-555).
 """
 
+import sys
+
 from src.data.graph_store import _common
 
 
@@ -146,9 +148,13 @@ def sync_portfolio(holdings: list[dict]) -> bool:
                     symbols=current_symbols,
                 )
             else:
-                session.run(
-                    "MATCH (p:Portfolio {name: 'default'})-[r:HOLDS]->() "
-                    "DELETE r",
+                # Guard: empty / all-cash holdings must NOT wipe every HOLDS.
+                # An empty or unparsable portfolio CSV (transient read failure,
+                # all-*.CASH rows) previously deleted all HOLDS relationships,
+                # silently emptying the portfolio graph. Skip pruning and warn.
+                sys.stderr.write(
+                    "[sync_portfolio] WARN: no non-cash holdings provided; "
+                    "skipping HOLDS pruning to avoid wiping the portfolio graph.\n"
                 )
         return True
     except Exception:

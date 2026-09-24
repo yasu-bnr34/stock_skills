@@ -22,12 +22,22 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+# Windows のコンソール標準出力は既定で cp932 のため、ログ内の em dash(—) や
+# ≥ / ⚠️ などをエンコードできず print がクラッシュする。stdout/stderr を UTF-8 化して回避する。
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.common import try_import
 from src.data.graph_store import (
     clear_all,
+    count_all_nodes,
+    dump_all_nodes,
     get_mode,
     init_schema,
     is_available,
@@ -554,6 +564,10 @@ def main():
         help="Delete all nodes and reimport everything",
     )
     parser.add_argument(
+        "--yes", action="store_true",
+        help="Confirm the destructive --rebuild wipe (required with --rebuild)",
+    )
+    parser.add_argument(
         "--backfill-embeddings", action="store_true",
         help="Backfill missing embeddings only (KIK-492)",
     )
@@ -593,6 +607,24 @@ def main():
         return
 
     if args.rebuild:
+        node_count = count_all_nodes()
+        print(f"[--rebuild] Current graph contains {node_count} node(s).")
+        if not args.yes:
+            print(
+                "ERROR: --rebuild deletes ALL nodes and relationships. "
+                "Re-run with --yes to confirm."
+            )
+            sys.exit(2)
+        from datetime import datetime
+        backup_path = Path("data/backup") / f"graph_dump_{datetime.now():%Y%m%d_%H%M%S}.json"
+        dumped = dump_all_nodes(backup_path)
+        if dumped < 0:
+            print(
+                "ERROR: pre-rebuild backup failed. Aborting to avoid an "
+                "unrecoverable wipe."
+            )
+            sys.exit(3)
+        print(f"Backed up {dumped} node(s) to {backup_path}")
         print("Rebuilding: deleting all nodes...")
         clear_all()
         print("All nodes deleted.")

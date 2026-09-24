@@ -75,13 +75,13 @@ class TestSyncPortfolio:
         assert session.run.call_count == 4
 
     def test_empty_holdings(self, gs_with_driver):
-        """Empty holdings should delete all HOLDS relationships."""
+        """Empty holdings must NOT delete HOLDS (guard against wiping the graph)."""
         gs, _, session = gs_with_driver
         with patch.object(gs, "_get_mode", return_value="full"):
             result = gs.sync_portfolio([])
         assert result is True
-        # Portfolio MERGE + 1 delete-all-HOLDS = 2
-        assert session.run.call_count == 2
+        # Portfolio MERGE only; HOLDS pruning is skipped
+        assert session.run.call_count == 1
 
     def test_no_driver(self):
         """Returns False when no driver available."""
