@@ -33,6 +33,9 @@ def extract_all_symbols(text: str) -> list[str]:
 # Comprehensive suffix -> region mapping (from portfolio_manager.py)
 SUFFIX_TO_REGION = {
     ".T": "Japan",
+    ".F": "Japan",   # Fukuoka Stock Exchange
+    ".S": "Japan",   # Sapporo Securities Exchange
+    ".NK": "Japan",  # Nagoya Stock Exchange
     ".SI": "Singapore",
     ".BK": "Thailand",
     ".KL": "Malaysia",
@@ -61,6 +64,9 @@ SUFFIX_TO_COUNTRY = SUFFIX_TO_REGION
 # Comprehensive suffix -> currency mapping (from portfolio_manager.py)
 SUFFIX_TO_CURRENCY = {
     ".T": "JPY",
+    ".F": "JPY",
+    ".S": "JPY",
+    ".NK": "JPY",
     ".SI": "SGD",
     ".BK": "THB",
     ".KL": "MYR",
@@ -87,7 +93,10 @@ SUFFIX_TO_CURRENCY = {
 # Suffix -> lot size (minimum tradable shares) mapping
 # US stocks (no suffix) = 1 share; most Asian markets = 100 shares
 SUFFIX_TO_LOT_SIZE: dict[str, int] = {
-    ".T": 100,       # Japan (単元株)
+    ".T": 100,       # Japan TSE (単元株)
+    ".F": 100,       # Fukuoka Stock Exchange
+    ".S": 100,       # Sapporo Securities Exchange
+    ".NK": 100,      # Nagoya Stock Exchange
     ".SI": 100,      # Singapore
     ".BK": 100,      # Thailand
     ".KL": 100,      # Malaysia
@@ -191,7 +200,8 @@ def infer_currency(symbol: str, info: dict | None = None) -> str:
 
 # Suffix -> lowercase region code mapping (KIK-438)
 SUFFIX_TO_REGION_CODE = {
-    ".T": "jp", ".SI": "sg", ".BK": "th", ".KL": "my", ".JK": "id",
+    ".T": "jp", ".F": "jp", ".S": "jp", ".NK": "jp",
+    ".SI": "sg", ".BK": "th", ".KL": "my", ".JK": "id",
     ".PS": "ph", ".HK": "hk", ".KS": "kr", ".KQ": "kr",
     ".TW": "tw", ".TWO": "tw", ".SS": "cn", ".SZ": "cn",
     ".L": "gb", ".DE": "de", ".PA": "fr", ".TO": "ca",
