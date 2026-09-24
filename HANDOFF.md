@@ -1,10 +1,10 @@
 # HANDOFF
 <!-- agent-handoff:v1 -->
 
-- 更新日時: 2026-09-08 +09:00
+- 更新日時: 2026-09-24 +09:00
 - 更新者: Claude
 - 状態: active
-- ブランチ/作業ツリー: main / dirty（既存変更は未コミットのまま。Stage A の2コミットは push 済み）
+- ブランチ/作業ツリー: main / 既存dirtyは 2026-09-24 に7コミット（0ca5a99..26644c7、未push）へ分割済み。残りは `.env.example`（内容未確認）と `.mcp.json` 削除（意図未確認）のみ。pytest: 3件失敗（test_screening_context×2・test_generate_docs staleness、HEADでも同じく失敗）
 
 ## 目的
 
