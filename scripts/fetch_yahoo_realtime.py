@@ -11,14 +11,21 @@ Optional:  simulator.db (SQLite), Google Sheets
 
 import csv
 import json
+import math
 import os
-import smtplib
+import re
 import sqlite3
 import sys
 from datetime import datetime, timezone, timedelta
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
 from pathlib import Path
+
+# Windows のコンソール標準出力は既定で cp932 のため、ログ内の em dash(—) や
+# ≥ / ⚠️ などをエンコードできず print がクラッシュする。stdout/stderr を UTF-8 化して回避する。
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
 
 import requests
 from bs4 import BeautifulSoup
@@ -194,6 +201,26 @@ def save_files(surge: list[dict], buzz: list[dict], general_buzz: list[dict] | N
     print(f"  Saved JSON: {ts}.json + latest.json")
 
 
+# スクレイプ/外部由来の急騰銘柄を無検証でsimulator.dbへINSERTするのを防ぐ最小ガード
+# (KIK Phase6 m-2)。実在確認(yfinance)は重いのでシンボル書式のみ検査し、無効行はスキップする。
+_TICKER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-]{0,11}$")
+
+
+def _valid_symbol(sym) -> bool:
+    return isinstance(sym, str) and bool(_TICKER_RE.match(sym.strip()))
+
+
+def _sane_int(v):
+    """有限で非負の整数に変換できれば int を返し、できなければ None にする。"""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(f) or f < 0:
+        return None
+    return int(f)
+
+
 def save_sqlite(surge: list[dict]) -> None:
     if not SIMULATOR_DB.exists():
         return
@@ -208,16 +235,24 @@ def save_sqlite(surge: list[dict]) -> None:
             )
         """)
         ts = datetime.now().isoformat()
+        inserted = 0
+        skipped = 0
         for r in surge:
+            if not _valid_symbol(r.get("symbol")):
+                skipped += 1
+                continue
             cur.execute(
                 "INSERT INTO yahoo_surge_ranking (fetched_at, symbol, name, price, change_pct, volume)"
                 " VALUES (?,?,?,?,?,?)",
                 (ts, r.get("symbol"), r.get("name"), r.get("price"),
-                 r.get("change_pct"), r.get("volume")),
+                 r.get("change_pct"), _sane_int(r.get("volume"))),
             )
+            inserted += 1
         conn.commit()
         conn.close()
-        print(f"  Saved {len(surge)} rows to simulator.db")
+        print(f"  Saved {inserted} rows to simulator.db")
+        if skipped:
+            print(f"  Warning: skipped {skipped} rows with invalid symbol", file=sys.stderr)
     except Exception as e:
         print(f"  Warning: SQLite save failed: {e}", file=sys.stderr)
 
@@ -298,66 +333,6 @@ def send_telegram_alert(surge: list[dict], buzz: list[dict]) -> None:
 # Main
 # ---------------------------------------------------------------------------
 
-def send_email_alert(surge: list[dict]) -> None:
-    email_from = os.getenv("EMAIL_FROM", "")
-    email_pw = os.getenv("EMAIL_PASSWORD", "")
-    email_to = os.getenv("EMAIL_TO", "")
-    if not all([email_from, email_pw, email_to]):
-        return
-
-    now = datetime.now(_JST)
-    subject = f"[Yahoo急騰] 本日のTOP5 ({now.strftime('%H:%M')} JST)"
-
-    rows = ""
-    for i, s in enumerate(surge[:5], 1):
-        name = s.get("name") or s.get("symbol", "")
-        symbol = s.get("symbol", "")
-        pct = s.get("change_pct", "")
-        price = s.get("price", "")
-        rows += (
-            f"<tr style='background:{'#0f3460' if i%2==0 else 'transparent'};'>"
-            f"<td style='padding:8px;color:#a0a0b0;'>{i}</td>"
-            f"<td style='padding:8px;font-weight:bold;'>{name}</td>"
-            f"<td style='padding:8px;color:#a0a0b0;'>{symbol}</td>"
-            f"<td style='padding:8px;font-size:16px;font-weight:bold;color:#4ade80;'>+{pct}%</td>"
-            f"<td style='padding:8px;'>{price}</td>"
-            f"</tr>"
-        )
-
-    html = f"""<!DOCTYPE html>
-<html><head><meta charset="UTF-8"></head>
-<body style="font-family:Arial,sans-serif;background:#1a1a2e;color:#e0e0e0;padding:20px;">
-  <div style="max-width:560px;margin:auto;background:#16213e;border-radius:12px;padding:24px;">
-    <h2 style="color:#e94560;margin-top:0;">📈 Yahoo急騰 TOP5</h2>
-    <p style="color:#a0a0b0;font-size:13px;">{now.strftime('%Y年%m月%d日 %H:%M JST')}</p>
-    <table style="width:100%;border-collapse:collapse;margin:16px 0;">
-      <tr style="background:#0f3460;">
-        <th style="padding:8px;color:#a0a0b0;">順位</th>
-        <th style="padding:8px;color:#a0a0b0;">銘柄名</th>
-        <th style="padding:8px;color:#a0a0b0;">コード</th>
-        <th style="padding:8px;color:#a0a0b0;">上昇率</th>
-        <th style="padding:8px;color:#a0a0b0;">株価</th>
-      </tr>
-      {rows}
-    </table>
-  </div>
-</body></html>"""
-
-    try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = subject
-        msg["From"] = email_from
-        msg["To"] = email_to
-        msg.attach(MIMEText(html, "html", "utf-8"))
-        with smtplib.SMTP("smtp.gmail.com", 587) as smtp:
-            smtp.starttls()
-            smtp.login(email_from, email_pw)
-            smtp.sendmail(email_from, email_to, msg.as_string())
-        print(f"  Email: TOP5 alert sent to {email_to}")
-    except Exception as e:
-        print(f"  Warning: Email send failed: {e}", file=sys.stderr)
-
-
 def main() -> int:
     print(f"[{datetime.now():%Y-%m-%d %H:%M}] Surge fetch started")
     surge = fetch_surge_ranking()
@@ -370,8 +345,8 @@ def main() -> int:
         # Telegram "Yahooバズ投稿 TOP10" uses general (all-topic) buzz so it is
         # not redundant with the stock-only "Yahoo SNSバズ 株関連" notification.
         send_telegram_alert(surge, general_buzz)
-        # Email alert disabled per user request (2026-06-15). send_email_alert()
-        # is kept for reference but no longer called.
+        # Email alert disabled per user request (2026-06-15); the unused
+        # send_email_alert() function was removed in Phase6 m-4 cleanup.
     else:
         print("  No data fetched.")
     print("Done.")
