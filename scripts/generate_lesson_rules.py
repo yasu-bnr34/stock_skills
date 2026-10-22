@@ -74,6 +74,12 @@ def main(*, include_report_bridge: bool = False):
 
     themes: dict[str, list[str]] = {"exit": [], "risk": [], "entry": []}
     seen: set[str] = set()
+    # rule 本文 -> 由来 entry のリスト。シミュレーター側が隔離・ホールド判定に使う。
+    # dedup で同一 rule に畳まれた別ノートの由来も全件保持する。除外した report-bridge ノートも
+    # 同じ rule に畳まれる分は由来に残す（除外は提案を新設する資格にだけ効く。外部ノート経由で
+    # ホールド中の report-bridge 行と同じ提案が素通りしないように）。
+    provenance: dict[str, list[dict]] = {}
+    collected: list[tuple[str, str, dict, bool]] = []
 
     for notes_file in sorted(NOTES_DIR.glob("*_lesson.json"), reverse=True):
         try:
@@ -84,17 +90,29 @@ def main(*, include_report_bridge: bool = False):
 
         for item in items:
             source = str(item.get("source") or "")
-            if not include_report_bridge and source.startswith("report-bridge-"):
-                continue
+            excluded = not include_report_bridge and source.startswith("report-bridge-")
             trigger = item.get("trigger", "")
             if not trigger or not is_useful(trigger):
                 continue
             rule = truncate(trigger.replace("改善ルール: ", "").replace("外部AI意見: ", "").strip())
-            if rule in seen:
-                continue
-            seen.add(rule)
-            theme = classify_theme(trigger)
-            themes[theme].append(rule)
+            entry = {
+                "source": source,
+                "date": str(item.get("date") or notes_file.stem[:10]),
+                "trigger": trigger,
+                "expected_action": str(item.get("expected_action") or ""),
+                "note_file": notes_file.name,
+            }
+            collected.append((rule, trigger, entry, excluded))
+
+    eligible_rules = {rule for rule, _trigger, _entry, excluded in collected if not excluded}
+    for rule, trigger, entry, excluded in collected:
+        if rule in eligible_rules:
+            provenance.setdefault(rule, []).append(entry)
+        if excluded or rule in seen:
+            continue
+        seen.add(rule)
+        theme = classify_theme(trigger)
+        themes[theme].append(rule)
 
     # Limit per theme to avoid prompt bloat
     for key in themes:
@@ -111,8 +129,12 @@ def main(*, include_report_bridge: bool = False):
     result = {
         "generated_at": __import__("datetime").datetime.now().isoformat(),
         "total_rules": total,
+        "provenance_version": 1,
         "prompt_context": "\n".join(prompt_lines),
-        "themes": {k: {"proposals": v} for k, v in themes.items()},
+        "themes": {
+            k: {"proposals": v, "provenance": {r: provenance[r] for r in v}}
+            for k, v in themes.items()
+        },
     }
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)

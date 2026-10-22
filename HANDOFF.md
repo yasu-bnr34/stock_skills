@@ -1,8 +1,9 @@
 # HANDOFF
 <!-- agent-handoff:v1 -->
 
-- 更新日時: 2026-09-24 +09:00
+- 更新日時: 2026-10-22 +09:00
 - 更新者: Claude
+- 2026-10-22 追記（未コミット・未デプロイ）: `scripts/generate_lesson_rules.py` が `lesson_rules.json` の各テーマに `provenance`（提案→由来ノートの source/date/trigger/expected_action/note_file、切り詰めなし）と `provenance_version: 1` を出力。investment_simulator 側は由来の無い提案を注入しない（fail-closed）。検証: `tests/scripts/test_generate_lesson_rules.py` 5 passed（追加3件は HEAD で FAIL）、全体 3343 passed / 3 skipped（executor 実行・Claude未再実行）。バックアップ `*.bak-20261022_065137`。残: 本番の lesson_rules.json は再生成されるまで由来なし＝注入0件。別writer `investment_bridge/bridges/report_to_learnings.py::_update_lesson_rules`（safety mode では動かない）は由来を出さない。10-22 追記2（未コミット）: Codex再レビュー指摘で、既定で除外した report-bridge ノートも、除外しないノートと同じ提案に畳まれる分は provenance に残すよう変更（除外は提案新設の資格だけ。シミュレーター側がホールド行を照合できるように）。tests 6 passed（追加1件は修正前 FAIL）。実ノートは全て report-bridge 由来で出力不変（generator 本体は未実行）。バックアップ `*.bak-20261022_083029`。
 - 状態: active
 - ブランチ/作業ツリー: main / 既存dirtyは 2026-09-24 に7コミット（0ca5a99..26644c7、未push）へ分割済み。残りは `.env.example`（内容未確認）と `.mcp.json` 削除（意図未確認）のみ。pytest: 3件失敗（test_screening_context×2・test_generate_docs staleness、HEADでも同じく失敗）
 
