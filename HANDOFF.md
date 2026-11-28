@@ -18,7 +18,7 @@ Agentic keyword search計画のStage Aを実装する。現行のlegacyコンテ
 - Stage Aのlegacyラッパー、検索モード解決、QueryPlan、SearchTraceを実装。
 - 新規 `tests/data/test_search_router.py` を追加し、既存auto_contextテストとの互換性を確認。
 - 2026-08-18記録: Stage A実装・対象テスト・compileall・API docs stale checkの結果を確定。
-- 2026-09-08 push: `fork/main` へ2コミット push（`2a0c6a7` fix(lesson-rules) cp932クラッシュ回避、`d1690c8` feat(context) Stage A）。`fork` は `git@github.com:yasu-bnr34/stock_skills.git`。上流 `origin`（okikusan-public）には push していない。push 後の追加行 secret スキャン = ヒット0。
+- 2026-09-08 push: `fork/main` へ2コミット push（`2a0c6a7` fix(lesson-rules) cp932クラッシュ回避、`d1690c8` feat(context) Stage A）。`fork` は当時 `git@github.com:yasu-bnr34/stock_skills.git`（2026-11-28 時点は `https://github.com/yasu-bnr34/stock_skills.git`）。上流 `origin`（okikusan-public）には push していない。push 後の追加行 secret スキャン = ヒット0。
 
 ## 現在作業中
 
